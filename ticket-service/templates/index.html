@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Helpdesk Ticketing System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #1e293b; }
+
+  header {
+    background: #1a3a5c; color: white; padding: 16px 32px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header h1 { font-size: 1.4rem; }
+  .node-badge {
+    background: #2563eb; padding: 4px 12px; border-radius: 20px;
+    font-size: 0.8rem; font-weight: bold;
+  }
+
+  .container { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .tab {
+    padding: 8px 20px; border-radius: 8px; cursor: pointer;
+    background: white; border: 2px solid #e2e8f0; font-weight: 600;
+    transition: all 0.2s;
+  }
+  .tab.active { background: #2563eb; color: white; border-color: #2563eb; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card {
+    background: white; border-radius: 12px; padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px;
+  }
+  .card h2 { font-size: 1.1rem; color: #1a3a5c; margin-bottom: 16px; }
+
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.9rem; }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+    border-radius: 8px; font-size: 0.95rem; font-family: inherit;
+  }
+  .form-group textarea { height: 80px; resize: vertical; }
+
+  .btn {
+    padding: 10px 20px; border-radius: 8px; border: none;
+    font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
+  }
+  .btn-primary { background: #2563eb; color: white; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: #16a34a; color: white; }
+  .btn-warning { background: #d97706; color: white; }
+  .btn-sm { padding: 4px 12px; font-size: 0.8rem; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #1a3a5c; color: white; padding: 10px 14px; text-align: left; font-size: 0.85rem; }
+  td { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+  tr:hover td { background: #f8fafc; }
+
+  .badge {
+    display: inline-block; padding: 2px 10px; border-radius: 12px;
+    font-size: 0.75rem; font-weight: 600;
+  }
+  .badge-open     { background: #dbeafe; color: #1d4ed8; }
+  .badge-assigned { background: #fef3c7; color: #b45309; }
+  .badge-resolved { background: #dcfce7; color: #16a34a; }
+  .badge-closed   { background: #f1f5f9; color: #64748b; }
+  .badge-high     { background: #fee2e2; color: #dc2626; }
+  .badge-critical { background: #fecaca; color: #991b1b; }
+  .badge-medium   { background: #fef9c3; color: #a16207; }
+  .badge-low      { background: #dcfce7; color: #15803d; }
+
+  .alert {
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;
+    font-size: 0.9rem; font-weight: 500;
+  }
+  .alert-success { background: #dcfce7; color: #16a34a; }
+  .alert-error   { background: #fee2e2; color: #dc2626; }
+  .alert-info    { background: #dbeafe; color: #1d4ed8; }
+
+  .election-status {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px;
+  }
+  .stat-box {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+    padding: 14px 20px; flex: 1; min-width: 150px; text-align: center;
+  }
+  .stat-box .val { font-size: 1.8rem; font-weight: bold; color: #2563eb; }
+  .stat-box .lbl { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎫 Helpdesk Ticketing System</h1>
+  <span class="node-badge">Node {{ node_id }}</span>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('tickets')">📋 Tiket</div>
+    <div class="tab" onclick="showTab('create')">➕ Buat Tiket</div>
+    <div class="tab" onclick="showTab('agents')">👤 Agent</div>
+    <div class="tab" onclick="showTab('election')">🗳️ Leader Election</div>
+  </div>
+
+  <!-- ── PANEL: LIST TIKET ─────────────────────────────────────────── -->
+  <div id="tab-tickets" class="panel active">
+    <div class="card">
+      <h2>Daftar Tiket</h2>
+      <div style="display:flex; gap:10px; margin-bottom:14px;">
+        <select id="filter-status" onchange="loadTickets()">
+          <option value="">Semua Status</option>
+          <option value="open">Open</option>
+          <option value="assigned">Assigned</option>
+          <option value="in_progress">In Progress</option>
+          <option value="resolved">Resolved</option>
+        </select>
+        <select id="filter-priority" onchange="loadTickets()">
+          <option value="">Semua Prioritas</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="critical">Critical</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="loadTickets()">🔄 Refresh</button>
+      </div>
+      <div id="alert-tickets"></div>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Judul</th><th>Prioritas</th><th>Status</th><th>Dibuat Oleh</th><th>Agent</th><th>Aksi</th></tr>
+        </thead>
+        <tbody id="ticket-list"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── PANEL: BUAT TIKET ─────────────────────────────────────────── -->
+  <div id="tab-create" class="panel">
+    <div class="card">
+      <h2>Buat Tiket Baru</h2>
+      <div id="alert-create"></div>
+      <div class="form-group">
+        <label>Nama Pelapor</label>
+        <input id="created_by" type="text" placeholder="Nama lengkap kamu">
+      </div>
+      <div class="form-group">
+        <label>Judul Masalah</label>
+        <input id="title" type="text" placeholder="Deskripsikan masalah secara singkat">
+      </div>
+      <div class="form-group">
+        <label>Deskripsi Detail</label>
+        <textarea id="description" placeholder="Jelaskan masalah secara detail..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Prioritas</label>
+        <select id="priority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+          <option value="critical">Critical</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="createTicket()">Buat Tiket</button>
+    </div>
+  </div>
+
+  <!-- ── PANEL: AGENTS ─────────────────────────────────────────────── -->
+  <div id="tab-agents" class="panel">
+    <div class="card">
+      <h2>Daftar Agent</h2>
+      <div id="alert-agents"></div>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Nama</th><th>Email</th><th>Status</th><th>Aksi</th></tr>
+        </thead>
+        <tbody id="agent-list"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── PANEL: LEADER ELECTION ────────────────────────────────────── -->
+  <div id="tab-election" class="panel">
+    <div class="card">
+      <h2>Ring-based Leader Election</h2>
+      <div id="alert-election"></div>
+      <div class="election-status" id="election-stats"></div>
+      <div style="margin-top:16px; display:flex; gap:10px;">
+        <button class="btn btn-primary" onclick="startElection()">🗳️ Mulai Election</button>
+        <button class="btn btn-success btn-sm" onclick="checkElection()">🔄 Cek Status</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = "/api";
+
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((t,i) => t.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  event.target.classList.add("active");
+  document.getElementById("tab-"+name).classList.add("active");
+  if (name === "tickets") loadTickets();
+  if (name === "agents")  loadAgents();
+  if (name === "election") checkElection();
+}
+
+function alert_(id, msg, type="info") {
+  document.getElementById(id).innerHTML =
+    `<div class="alert alert-${type}">${msg}</div>`;
+  setTimeout(() => { document.getElementById(id).innerHTML = ""; }, 4000);
+}
+
+function badgeStatus(s) {
+  return `<span class="badge badge-${s}">${s}</span>`;
+}
+function badgePriority(p) {
+  return `<span class="badge badge-${p}">${p}</span>`;
+}
+
+async function loadTickets() {
+  const status   = document.getElementById("filter-status").value;
+  const priority = document.getElementById("filter-priority").value;
+  let url = `${API}/tickets?`;
+  if (status)   url += `status=${status}&`;
+  if (priority) url += `priority=${priority}`;
+
+  const res  = await fetch(url);
+  const data = await res.json();
+  const tbody = document.getElementById("ticket-list");
+  tbody.innerHTML = data.tickets.map(t => `
+    <tr>
+      <td>${t.id}</td>
+      <td><b>${t.title}</b></td>
+      <td>${badgePriority(t.priority)}</td>
+      <td>${badgeStatus(t.status)}</td>
+      <td>${t.created_by}</td>
+      <td>${t.agent_name || "<i>Belum</i>"}</td>
+      <td>
+        ${t.status === "open" ? `<button class="btn btn-warning btn-sm" onclick="assignTicket(${t.id})">Assign</button>` : ""}
+        ${t.status !== "resolved" && t.status !== "closed" ? `<button class="btn btn-success btn-sm" onclick="resolveTicket(${t.id})">Resolve</button>` : ""}
+      </td>
+    </tr>`).join("");
+}
+
+async function createTicket() {
+  const body = {
+    title:       document.getElementById("title").value,
+    description: document.getElementById("description").value,
+    created_by:  document.getElementById("created_by").value,
+    priority:    document.getElementById("priority").value,
+  };
+  if (!body.title || !body.description || !body.created_by) {
+    return alert_("alert-create", "Semua field wajib diisi!", "error");
+  }
+  const res  = await fetch(`${API}/tickets`, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (res.ok) {
+    alert_("alert-create", `Tiket #${data.ticket_id} berhasil dibuat! Notifikasi dikirim via RabbitMQ.`, "success");
+    document.getElementById("title").value = "";
+    document.getElementById("description").value = "";
+  } else {
+    alert_("alert-create", data.error, "error");
+  }
+}
+
+async function assignTicket(id) {
+  const res  = await fetch(`${API}/tickets/${id}/assign`, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({}) });
+  const data = await res.json();
+  if (res.ok) {
+    alert_("alert-tickets", `Tiket #${id} di-assign ke ${data.agent_name}`, "success");
+    loadTickets();
+  } else {
+    alert_("alert-tickets", data.error, "error");
+  }
+}
+
+async function resolveTicket(id) {
+  const res  = await fetch(`${API}/tickets/${id}/status`, { method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({status:"resolved"}) });
+  const data = await res.json();
+  if (res.ok) {
+    alert_("alert-tickets", data.message, "success");
+    loadTickets();
+  } else {
+    alert_("alert-tickets", data.error, "error");
+  }
+}
+
+async function loadAgents() {
+  const res  = await fetch(`/agent-service/api/agents`).catch(() =>
+    fetch(`http://localhost:6000/api/agents`));
+  const data = await res.json();
+  const tbody = document.getElementById("agent-list");
+  tbody.innerHTML = data.agents.map(a => `
+    <tr>
+      <td>${a.id}</td>
+      <td>${a.name}</td>
+      <td>${a.email}</td>
+      <td>${badgeStatus(a.status)}</td>
+      <td>
+        <select onchange="updateAgentStatus(${a.id}, this.value)">
+          <option ${a.status==='available'?'selected':''} value="available">Available</option>
+          <option ${a.status==='busy'?'selected':''} value="busy">Busy</option>
+          <option ${a.status==='offline'?'selected':''} value="offline">Offline</option>
+        </select>
+      </td>
+    </tr>`).join("");
+}
+
+async function updateAgentStatus(id, status) {
+  await fetch(`http://localhost:6000/api/agents/${id}/status`, {
+    method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({status})
+  });
+  alert_("alert-agents", `Status agent #${id} diubah ke '${status}'`, "success");
+}
+
+async function startElection() {
+  const res  = await fetch(`${API}/election/start`, { method:"POST" });
+  const data = await res.json();
+  alert_("alert-election", data.message + " — proses Ring Election sedang berjalan...", "info");
+  setTimeout(checkElection, 2000);
+}
+
+async function checkElection() {
+  const res  = await fetch(`${API}/election/status`);
+  const data = await res.json();
+  document.getElementById("election-stats").innerHTML = `
+    <div class="stat-box"><div class="val">${data.current_node}</div><div class="lbl">Node Ini</div></div>
+    <div class="stat-box"><div class="val">${data.leader_id ?? "—"}</div><div class="lbl">Leader Saat Ini</div></div>
+    <div class="stat-box"><div class="val">${data.election_running ? "Ya" : "Tidak"}</div><div class="lbl">Election Berjalan</div></div>
+  `;
+}
+
+// Load awal
+loadTickets();
+</script>
+</body>
+</html>
